@@ -1,52 +1,61 @@
 # Remediation Patterns
 
+Check IDs and resource types in this file were verified against Checkov 3.2.451
+(`checkov --list`). IDs can change between Checkov versions. When a finding's ID is not listed here,
+use the title and guideline in the scan report instead of guessing.
+
 ## Checkov — AWS Best Practices
 
 ### Encryption
 
 | Check | Resource | Fix |
 |-------|----------|-----|
-| CKV_AWS_145 | `aws_s3_bucket` | Add `server_side_encryption_configuration { rule { apply_server_side_encryption_by_default { sse_algorithm = "aws:kms" } } }` |
-| CKV_AWS_130 | `aws_rds_cluster` | Set `storage_encrypted = true` and `kms_key_id = aws_kms_key.rds.arn` |
-| CKV_AWS_17 | `aws_rds_instance` | Set `storage_encrypted = true` |
+| CKV_AWS_145 | `aws_s3_bucket` | Add `aws_s3_bucket_server_side_encryption_configuration` with `sse_algorithm = "aws:kms"` and a `kms_master_key_id` |
+| CKV_AWS_96 | `aws_rds_cluster` | Set `storage_encrypted = true` |
+| CKV_AWS_327 | `aws_rds_cluster` | Set `kms_key_id = aws_kms_key.rds.arn` (customer-managed key) |
+| CKV_AWS_16 | `aws_db_instance` | Set `storage_encrypted = true` |
 | CKV_AWS_3 | `aws_ebs_volume` | Set `encrypted = true` |
-| CKV_AWS_174 | `aws_sqs_queue` | Set `kms_master_key_id = aws_kms_key.sqs.arn` |
+| CKV_AWS_27 | `aws_sqs_queue` | Set `kms_master_key_id = aws_kms_key.sqs.arn` (or `sqs_managed_sse_enabled = true`) |
 
 ### Public Access
 
 | Check | Resource | Fix |
 |-------|----------|-----|
-| CKV_AWS_19 | `aws_s3_bucket` | Add `aws_s3_bucket_public_access_block` with all 4 settings `= true` |
+| CKV2_AWS_6 | `aws_s3_bucket` | Add `aws_s3_bucket_public_access_block` with all 4 settings `= true` |
 | CKV_AWS_20 | `aws_s3_bucket` | Remove `acl = "public-read"`, set `acl = "private"` |
-| CKV_AWS_57 | `aws_s3_bucket` | Disable static website hosting or add CloudFront |
-| CKV_AWS_23 | `aws_security_group` | Remove `cidr_blocks = ["0.0.0.0/0"]`, use specific CIDRs |
-| CKV_AWS_260 | `aws_security_group_rule` | Remove ingress rule allowing 0.0.0.0/0 on all ports |
+| CKV_AWS_57 | `aws_s3_bucket` | Remove `acl = "public-read-write"`, set `acl = "private"` |
+| CKV_AWS_24 | `aws_security_group`, `aws_security_group_rule` | Remove ingress from `0.0.0.0/0` to port 22, use specific CIDRs or SSM Session Manager |
+| CKV_AWS_260 | `aws_security_group`, `aws_security_group_rule` | Remove ingress from `0.0.0.0/0` to port 80, or front it with a load balancer |
+| CKV_AWS_277 | `aws_security_group`, `aws_security_group_rule` | Remove ingress from `0.0.0.0/0` on all ports (`protocol = "-1"`) |
+| CKV_AWS_23 | `aws_security_group` | Add a `description` to the group and each rule |
 
 ### Logging & Monitoring
 
 | Check | Resource | Fix |
 |-------|----------|-----|
 | CKV_AWS_18 | `aws_s3_bucket` | Add `aws_s3_bucket_logging { target_bucket = aws_s3_bucket.logs.id }` |
-| CKV_AWS_126 | `aws_eks_cluster` | Set `enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]` |
-| CKV_AWS_84 | `aws_cloudwatch_log_group` | Set `retention_in_days = 365` and `kms_key_id` |
-| CKV2_AWS_38 | `aws_cloudtrail` | Ensure CloudTrail is enabled in all regions |
+| CKV_AWS_37 | `aws_eks_cluster` | Set `enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]` |
+| CKV_AWS_66 | `aws_cloudwatch_log_group` | Set `retention_in_days` |
+| CKV_AWS_338 | `aws_cloudwatch_log_group` | Set `retention_in_days = 365` or more |
+| CKV_AWS_158 | `aws_cloudwatch_log_group` | Set `kms_key_id` |
+| CKV_AWS_67 | `aws_cloudtrail` | Set `is_multi_region_trail = true` |
 
 ### IAM
 
 | Check | Resource | Fix |
 |-------|----------|-----|
-| CKV_AWS_1 | `aws_iam_policy` | Replace `"Action": "*"` with specific actions |
-| CKV_AWS_49 | `aws_iam_policy` | Replace `"Resource": "*"` with specific ARNs |
-| CKV_AWS_61 | `aws_iam_role` | Remove `"Principal": "*"` from trust policy, use specific accounts |
-| CKV_AWS_111 | `aws_iam_policy` | Avoid `"Effect": "Allow"` with wildcards on write actions |
+| CKV_AWS_62 | `aws_iam_policy` | Remove statements that allow `"Action": "*"` on `"Resource": "*"` |
+| CKV_AWS_1, CKV_AWS_49 | `aws_iam_policy_document` | Replace `actions = ["*"]` with specific actions |
+| CKV_AWS_60, CKV_AWS_61 | `aws_iam_role` | Trust specific services or accounts, not `"*"` |
+| CKV_AWS_111 | IAM policies | Constrain write actions with specific resources or conditions |
 
 ### Networking
 
 | Check | Resource | Fix |
 |-------|----------|-----|
-| CKV_AWS_24 | `aws_security_group` | Specify exact ports: `from_port = 443, to_port = 443` |
+| CKV_AWS_277 | `aws_security_group` | Specify exact ports: `from_port = 443, to_port = 443` |
 | CKV2_AWS_5 | `aws_security_group` | Attach to a resource or delete if unused |
-| CKV_AWS_150 | `aws_subnet` | Set `map_public_ip_on_launch = false` for private subnets |
+| CKV_AWS_130 | `aws_subnet` | Set `map_public_ip_on_launch = false` for private subnets |
 | CKV2_AWS_11 | `aws_vpc` | Enable VPC flow logs |
 
 ### Compute
@@ -54,18 +63,20 @@
 | Check | Resource | Fix |
 |-------|----------|-----|
 | CKV_AWS_79 | `aws_instance` | Add `metadata_options { http_tokens = "required" }` (IMDSv2) |
-| CKV_AWS_135 | `aws_instance` | Set `monitoring = true` (detailed monitoring) |
+| CKV_AWS_126 | `aws_instance` | Set `monitoring = true` (detailed monitoring) |
+| CKV_AWS_135 | `aws_instance` | Set `ebs_optimized = true` |
 | CKV_AWS_88 | `aws_instance` | Set `associate_public_ip_address = false` |
-| CKV_AWS_341 | `aws_launch_template` | Set `http_tokens = "required"` in metadata_options |
+| CKV_AWS_79 | `aws_launch_template` | Set `http_tokens = "required"` in `metadata_options` |
+| CKV_AWS_341 | `aws_launch_template` | Set `http_put_response_hop_limit = 1` in `metadata_options` |
 
 ### Database
 
 | Check | Resource | Fix |
 |-------|----------|-----|
-| CKV_AWS_16 | `aws_rds_instance` | Set `multi_az = true` (production) |
-| CKV_AWS_129 | `aws_rds_instance` | Set `backup_retention_period = 7` (minimum) |
-| CKV_AWS_118 | `aws_rds_instance` | Set `monitoring_interval = 60` (enhanced monitoring) |
-| CKV_AWS_157 | `aws_rds_instance` | Set `publicly_accessible = false` |
+| CKV_AWS_157 | `aws_db_instance` | Set `multi_az = true` (production) |
+| CKV_AWS_17 | `aws_db_instance` | Set `publicly_accessible = false` |
+| CKV_AWS_129 | `aws_db_instance` | Enable log exports with `enabled_cloudwatch_logs_exports` |
+| CKV_AWS_118 | `aws_db_instance` | Set `monitoring_interval = 60` (enhanced monitoring) |
 
 ---
 

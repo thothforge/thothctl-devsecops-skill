@@ -31,7 +31,8 @@ thothctl check iac -type blast-radius --recursive
 
 **MCP Tools:**
 - `thothctl_cost_analysis` (recursive: true)
-- `thothctl_check_iac` (check_type: blast-radius)
+- `thothctl_check_iac` (check_type: "blast-radius", recursive: true)
+- or `thothctl_workflow_devsecops` (phase: "plan")
 
 **Pass Criteria:** Commands execute without error. No gate — informational only.
 
@@ -95,7 +96,8 @@ thothctl check iac -type tfplan --recursive
 ```
 
 **MCP Tools:**
-- `thothctl_check_iac` (check_type: tfplan)
+- `thothctl_check_iac` (check_type: "tfplan", recursive: true)
+- or `thothctl_workflow_devsecops` (phase: "test")
 
 **Pass Criteria:** Plan contains expected changes, no unexpected destroys.
 
@@ -122,7 +124,8 @@ thothctl scan iac -t checkov -t trivy -t opa --enforcement hard  # deploy phase
 
 **Skip Condition:** Never skips.
 
-**Gate:** If `--enforcement hard` and findings > 0 → exit 1.
+**Gate:** If `--enforcement hard` and findings > 0 → exit 1. A scanner that could not run
+(for example Checkov not installed) also fails the gate and is reported as `Scan incomplete`.
 
 ---
 

@@ -10,6 +10,7 @@ Check files in the project root to determine type:
 | `cdk.json` | `cdkv2` | 2 |
 | `template.yaml` + `AWSTemplateFormatVersion` | `cloudformation` | 3 |
 | `main.tf` | `terraform` | 4 (default) |
+| `Chart.yaml`, `kustomization.yaml`, Kubernetes manifests | not supported yet | Tell the user |
 
 ---
 
@@ -19,7 +20,7 @@ Check files in the project root to determine type:
 
 | Type | Command |
 |------|---------|
-| terraform-terragrunt | `terragrunt run-all plan --out-dir tfplan --json-out-dir tfplan` |
+| terraform-terragrunt | `terragrunt run --all plan --out-dir tfplan --json-out-dir tfplan` |
 | terraform | `terraform plan -out=tfplan.binary && terraform show -json tfplan.binary > tfplan.json` |
 | cdkv2 | `cdk synth --output cdk.out` (no plan needed — scan synth output) |
 | cloudformation | N/A (scan templates directly) |
@@ -39,17 +40,18 @@ Check files in the project root to determine type:
 |------|-------------|
 | terraform-terragrunt | `--framework-type terragrunt` |
 | terraform | (default) |
-| cdkv2 | Not supported (use `cdk list` instead) |
+| cdkv2 | `--framework-type cdkv2` (dependency tracking) |
 | cloudformation | Not supported |
 
 ### Drift Detection
 
 | Type | Supported | Notes |
 |------|-----------|-------|
-| terraform-terragrunt | ✅ | Uses `terragrunt run-all plan` internally |
-| terraform | ✅ | Uses `terraform plan` internally |
-| cdkv2 | ❌ | Use `cdk diff` instead |
-| cloudformation | ❌ | Use CloudFormation drift detection API |
+| terraform-terragrunt | ✅ | Plans each stack and compares with live state |
+| terraform | ✅ | Plans and compares with live state |
+| cdkv2 | ✅ | Compares synthesized stacks with deployed stacks (AWS credentials required) |
+| cloudformation | ✅ | Compares templates with deployed stacks (AWS credentials required) |
+| kubernetes, helm, kustomize | ❌ | Not supported yet |
 
 ### Cost Analysis
 
@@ -59,6 +61,7 @@ Check files in the project root to determine type:
 | terraform | ✅ | `tfplan.json` file |
 | cdkv2 | ✅ | `cdk.out/*.template.json` |
 | cloudformation | ✅ | Template YAML/JSON file |
+| kubernetes, helm, kustomize | ❌ | Not supported yet |
 
 ---
 
@@ -73,7 +76,7 @@ org-iac-policies/
 │   │   ├── tagging.rego
 │   │   ├── naming.rego
 │   │   ├── regions.rego
-│   │   └── config.yaml
+│   │   └── config.yaml   ← required tags, allowed regions, naming pattern
 │   └── cloudformation/   ← CloudFormation/SAM/CDK
 │       ├── tagging.rego
 │       ├── naming.rego
@@ -95,4 +98,10 @@ ELSE IF project_type IN (cdkv2, cloudformation):
     policy_path = "<org-repo>/shared/policy/cloudformation"
 ```
 
-The AI agent should pass the correct subdirectory when calling `thothctl_scan_iac` with a policy directory.
+For CDK and CloudFormation projects ThothCTL selects the `cloudformation/` subdirectory automatically
+when `THOTH_ORG_POLICY` is set. For Terraform, pass the `hcl/` subdirectory explicitly:
+`thothctl_scan_iac(policy_dir="<org-repo>/shared/policy/hcl")` or
+`thothctl_workflow_devsecops(phase="secure", policy_dir=...)`.
+
+Do not point `--policy-dir` at the parent `shared/policy` directory. It contains both formats and
+loads both sets of rules.

@@ -1,5 +1,13 @@
 # CI/CD Pipeline Templates
 
+Notes for these templates:
+
+- `thothctl[scan]` installs Checkov and terraform-compliance. Without the extra, a scan step fails
+  with `Scan incomplete`.
+- Use `--enforcement hard` on gating steps. A scanner that cannot run also fails a hard gate.
+- Any `apply` step belongs to the pipeline job with its own approval. Agents using this skill
+  must not run it.
+
 ## GitHub Actions
 
 ### Full DevSecOps Pipeline
@@ -28,7 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install ThothCTL
-        run: pip install thothctl
+        run: pip install "thothctl[scan]"
 
       - name: Install Terraform
         uses: hashicorp/setup-terraform@v3
@@ -62,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install thothctl
+      - run: pip install "thothctl[scan]"
       - name: Security Scan
         run: thothctl workflow devsecops --phase secure --enforcement hard
 ```
@@ -79,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install thothctl
+      - run: pip install "thothctl[scan]"
 
       - name: Run Scan
         run: thothctl scan iac -t checkov -t trivy --output sarif
@@ -87,7 +95,7 @@ jobs:
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: Reports/scan_report.sarif
+          sarif_file: Reports/scan_results.sarif
 ```
 
 ---
@@ -128,11 +136,11 @@ stages:
             inputs:
               versionSpec: "3.12"
 
-          - script: pip install thothctl
+          - script: pip install "thothctl[scan]"
             displayName: Install ThothCTL
 
           - script: |
-              terragrunt run-all plan \
+              terragrunt run --all plan \
                 --out-dir infrastructure/tfplan \
                 --json-out-dir infrastructure/tfplan
             displayName: Generate Plans
@@ -166,7 +174,7 @@ pool:
 
 steps:
   - checkout: self
-  - script: pip install thothctl
+  - script: pip install "thothctl[scan]"
     displayName: Install ThothCTL
 
   - script: |
@@ -197,7 +205,7 @@ variables:
 .thothctl:
   image: python:3.12
   before_script:
-    - pip install thothctl
+    - pip install "thothctl[scan]"
 
 validate:
   extends: .thothctl
