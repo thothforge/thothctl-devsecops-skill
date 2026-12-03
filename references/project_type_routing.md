@@ -10,7 +10,7 @@ Check files in the project root to determine type:
 | `cdk.json` | `cdkv2` | 2 |
 | `template.yaml` + `AWSTemplateFormatVersion` | `cloudformation` | 3 |
 | `main.tf` | `terraform` | 4 (default) |
-| `Chart.yaml`, `kustomization.yaml`, Kubernetes manifests | not supported yet | Tell the user |
+| `Chart.yaml`, `kustomization.yaml`, Kubernetes manifests | `helm`, `kustomize`, `kubernetes`, `crossplane`, `kro`, `gitops` (0.35.0) | Detected from file contents, so no priority applies. Scanning only |
 
 ---
 
@@ -29,6 +29,7 @@ Check files in the project root to determine type:
 
 | Type | Default Tools | Policy Path |
 |------|--------------|-------------|
+| kubernetes, helm, kustomize, crossplane, kro, gitops | checkov, kubeconform, kube-linter, kyverno, opa | `shared/policy/kubernetes/` (Kyverno in `kyverno/`) |
 | terraform-terragrunt | checkov, trivy, opa | `shared/policy/hcl/` |
 | terraform | checkov, trivy, opa | `shared/policy/hcl/` |
 | cdkv2 | checkov, trivy | `shared/policy/cloudformation/` |

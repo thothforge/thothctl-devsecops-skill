@@ -1,6 +1,6 @@
 ---
 name: devsecops
-description: Run and explain the ThothCTL DevSecOps workflow for Infrastructure as Code (Terraform, OpenTofu, Terragrunt, CloudFormation, CDK v2). Use when the user asks to validate, scan, audit or prepare IaC for deployment, asks about security findings, cost, blast radius, drift or dependency versions, or asks whether infrastructure is safe to deploy. Not for Kubernetes manifests, which ThothCTL does not scan yet.
+description: Run and explain the ThothCTL DevSecOps workflow for Infrastructure as Code (Terraform, OpenTofu, Terragrunt, CloudFormation, CDK v2). Use when the user asks to validate, scan, audit or prepare IaC for deployment, asks about security findings, cost, blast radius, drift or dependency versions, or asks whether infrastructure is safe to deploy. Also covers Kubernetes manifests, Helm charts, Kustomize overlays, Crossplane, kro and Argo CD/Flux objects (ThothCTL 0.35.0 or newer).
 ---
 
 # ThothCTL DevSecOps Workflow Skill
@@ -23,13 +23,15 @@ Guide developers through the complete DevSecOps SDLC for Infrastructure as Code 
 - Writing new Terraform/Terragrunt code (use the thoth IaC agent instead)
 - AWS service configuration questions (use aws-knowledge)
 - General coding questions unrelated to IaC security/compliance
-- Kubernetes manifests, Helm, Kustomize, Crossplane or kro. ThothCTL does not scan or route
-  these yet (planned, see the ThothCTL 2026 roadmap). Say so instead of running a Terraform flow.
+- Kubernetes plan, blast radius, drift or cost. Scanning is supported (see the Kubernetes section),
+  but ThothCTL has no change summary, blast radius, drift or cost analysis for Kubernetes yet.
+  Say so instead of running the Terraform flow.
 
 ## Requirements
 
-- ThothCTL **0.34.0 or newer**. The `thothctl_check_iac`, `thothctl_check_project` and
-  `thothctl_scan_iac` parameters used below were added in 0.34.0. Check with `thothctl_version`.
+- ThothCTL **0.34.0 or newer** (0.35.0 for Kubernetes). The `thothctl_check_iac`,
+  `thothctl_check_project` and `thothctl_scan_iac` parameters used below were added in 0.34.0, and
+  Kubernetes support in 0.35.0. Check with `thothctl_version`.
 - Scanners: `pip install "thothctl[scan]"` (or `pipx install "thothctl[scan]"`). Plain
   `pip install thothctl` does not include Checkov or terraform-compliance.
 - The MCP tool names below are the **stdio** server's (`thothctl mcp server --stdio`). The HTTP
@@ -403,7 +405,30 @@ thothctl scan iac -t checkov -t trivy --policy-dir shared/policy/cloudformation
 # No plan needed — scan the template files directly
 ```
 
-### Kubernetes, Helm, Kustomize, Crossplane, kro
+### Kubernetes, Helm, Kustomize, Crossplane, kro, GitOps
 
-Not supported yet. Tell the user, and do not route these through the Terraform commands.
-General-purpose scanners can be run by the user directly until ThothCTL adds support.
+Needs ThothCTL 0.35.0. Install the tools once: `thothctl init env --project-type kubernetes`.
+
+```bash
+# Detects the project family from file contents. Default tools: checkov, kubeconform,
+# kube-linter, kyverno, opa
+thothctl scan iac
+
+# A chart needs its values. Charts and overlays are rendered offline first.
+thothctl scan iac --project-type helm --values values/prod.yaml
+
+# Gate a pipeline
+thothctl scan iac --enforcement hard
+```
+
+MCP: `thothctl_scan_iac(project_type="helm", values=["values/prod.yaml"], tools=["kube-linter","kyverno"])`.
+
+Rules for the agent:
+
+- `Nothing to scan` and `SKIPPED` are not passes. Report them, and name the missing tool.
+- A tool you name that is not installed is a failure. A default tool that is not installed is skipped. Tell the user which one and how to install it.
+- A render failure (missing values, unvendored chart dependencies, a Kustomize remote base) is a failure. Do not work around it. Remote bases need the user's explicit `--allow-remote-bases`, which you must not add yourself.
+- Findings on Helm output point to the chart template and have no line number. Findings on Kustomize output point to the overlay directory.
+- Policy IDs are `K8S-001` to `K8S-014`. Warnings (`K8S-010`, `K8S-011`, `K8S-014`) do not fail the gate.
+- Pass `policy_dir` (or have `THOTH_ORG_POLICY` set) for the organization's Rego and Kyverno policies. Without them the `opa` and `kyverno` tools are skipped.
+- No plan, cost, blast radius or drift exists for Kubernetes yet. Do not run those tools on a Kubernetes project.

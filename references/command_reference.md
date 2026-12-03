@@ -27,9 +27,11 @@ Runs security scanning tools against IaC code.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `tools` | list[string] | ["checkov"] | Tools: checkov, trivy, kics, opa, terraform-compliance |
+| `tools` | list[string] | ["checkov"], or the Kubernetes set for Kubernetes projects | Tools: checkov, trivy, kics, opa, terraform-compliance, kubeconform, kube-linter, kyverno |
 | `enforcement` | string | "soft" | "soft" (report) or "hard" (exit 1 on violations or when a tool did not run) |
-| `policy_dir` | string | — | OPA policy directory or Git URL, for example `<org-repo>/shared/policy/hcl` |
+| `policy_dir` | string | — | OPA policy directory or Git URL, for example `<org-repo>/shared/policy/hcl`. For Kubernetes use the directory that contains `kubernetes/` |
+| `project_type` | string | auto | auto, terraform, cloudformation, cdk, kubernetes, helm, kustomize, crossplane, kro, gitops |
+| `values` | list[string] | — | Helm values files, inside the project |
 
 Checkov and terraform-compliance need `pip install "thothctl[scan]"`. If they are missing the
 result is `Scan incomplete`, which is a failure, not a pass.
